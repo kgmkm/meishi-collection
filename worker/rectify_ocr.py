@@ -10,6 +10,34 @@ import sys, os, json, time
 import cv2, numpy as np
 
 
+
+def detect_qrs(img):
+    """QRコードを複数検出してデコード文字列のリストを返す。
+    標準detectorは小さい/密なQRに弱いため、WeChatQRCodeを主役にする。"""
+    found = []
+    def add(items):
+        for s in items or ():
+            s = (s or "").strip()
+            if s and s not in found:
+                found.append(s)
+    try:
+        w = cv2.wechat_qrcode.WeChatQRCode()
+        for scale in (1, 2):
+            im = img if scale == 1 else cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+            res, _ = w.detectAndDecode(im)
+            add(res)
+    except Exception:
+        pass
+    try:
+        det = cv2.QRCodeDetector()
+        ok, infos, _, _ = det.detectAndDecodeMulti(img)
+        if ok:
+            add(infos)
+    except Exception:
+        pass
+    return found
+
+
 def _quad_from_binary(binary):
     contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if not contours:
@@ -162,10 +190,10 @@ def main():
                "warped_size": [warped.shape[1], warped.shape[0]]},
               open(os.path.join(outdir, "corners.json"), "w"), ensure_ascii=False)
 
-    det = cv2.QRCodeDetector()
-    data, pts, _ = det.detectAndDecode(warped)
-    open(os.path.join(outdir, "qr.txt"), "w").write(data or "")
-    print("QR:", repr(data))
+    qr_urls = detect_qrs(warped)
+    open(os.path.join(outdir, "qr.txt"), "w").write(qr_urls[0] if qr_urls else "")
+    json.dump(qr_urls, open(os.path.join(outdir, "qr_all.json"), "w"), ensure_ascii=False)
+    print("QR:", qr_urls)
 
     t0 = time.time()
     from paddleocr import PaddleOCR

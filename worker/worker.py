@@ -62,11 +62,17 @@ def process(tok, job):
                  f"--{side}-ocr", os.path.join(outdir, "ocr.json"),
                  f"--{side}-overlay", os.path.join(outdir, "overlay_q60.webp"),
                  f"--{side}-corners", os.path.join(outdir, "corners.json")]
-    qf = os.path.join(sides["front"], "qr.txt")
-    if os.path.exists(qf):
-        qr = open(qf).read().strip()
-        if qr:
-            args += ["--qr", qr]
+    qr_urls = []
+    for outdir in sides.values():
+        qf = os.path.join(outdir, "qr_all.json")
+        if os.path.exists(qf):
+            for u in json.load(open(qf)):
+                if u not in qr_urls:
+                    qr_urls.append(u)
+    if qr_urls:
+        qr_file = os.path.join(tmp, "qr_urls.json")
+        json.dump(qr_urls, open(qr_file, "w"), ensure_ascii=False)
+        args += ["--qr", qr_urls[0], "--qr-file", qr_file]
     if job.get("event_name"):
         args += ["--event", job["event_name"]]
     if job.get("place"):

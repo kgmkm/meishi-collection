@@ -133,7 +133,7 @@ def expand_aggregator(url):
     return found
 
 
-def aggregator_targets(sns_items, qr_url):
+def aggregator_targets(sns_items, qr_urls):
     targets = []
     label_map = {"linktree": ("Linktree", "linktr.ee"), "lit.link": ("lit.link", "lit.link"),
                  "potofu": ("POTOFU", "potofu.me")}
@@ -143,7 +143,7 @@ def aggregator_targets(sns_items, qr_url):
             ident = str(it.get("value") or "").strip().strip("/").split("/")[-1]
             if ident:
                 targets.append((label[0], f"https://{label[1]}/{ident}"))
-    if qr_url:
+    for qr_url in qr_urls or []:
         host = urllib.parse.urlparse(qr_url).hostname or ""
         if host in AGGREGATOR_HOSTS:
             targets.append((AGGREGATOR_HOSTS[host], qr_url))
@@ -169,6 +169,7 @@ def llm_check(front_webp_path, front_ocr, back_ocr, back_webp_path=None):
 1. 画像とOCR結果を見比べ、各テキストの役割（handle=ハンドル名 / sns=SNSアカウント / other）を判定する。SNSはラベル（X, youtube等）とIDを対応づけ、**ラベル単体のitemは作らない**（対応するsns itemのserviceに入れる）。
 2. 自動で書き換えはしない。疑わしい箇所には「要確認フラグ」と候補を返す。
 3. フラグ種別は次のみ: glyph_confusion（字形の混同。画像と見比べて判定）/ reading_ambiguous（読みが複数考えられる）/ low_confidence（信頼度が低い）/ format_check（ID等の形式が怪しい）/ label_missing（SNSラベルの対応が取れない）/ mismatch（画像とOCRの不一致）
+4. 画像内にQRコードがあれば、summaryでその個数に触れる（デコードは別工程で行う）。
 
 出力は次のJSONのみ。前置き・説明・コードフェンス禁止:
 {"items":[{"role":"handle|sns|other","service":"X等またはnull","value":"確定値またはOCR値","flags":[{"type":"種別","detail":"理由","candidates":["候補"]}]}],"summary":"全体所見を1文で"}
@@ -263,6 +264,7 @@ def main():
     ap.add_argument("--front-photo", required=True)
     ap.add_argument("--front-ocr", required=True)
     ap.add_argument("--qr", default="")
+    ap.add_argument("--qr-file")
     ap.add_argument("--back-webp")
     ap.add_argument("--back-photo")
     ap.add_argument("--back-ocr")
@@ -304,8 +306,13 @@ def main():
     sns_items = [i for i in items if i.get("role") == "sns" and i.get("value")]
     for i in sns_items:
         i["service"], i["value"] = normalize_sns(i.get("service"), i["value"])
+    qr_urls = []
+    if a.qr_file and os.path.exists(a.qr_file):
+        qr_urls = json.load(open(a.qr_file))
+    elif a.qr:
+        qr_urls = [a.qr]
     # リンク集（Linktree等）を展開してSNS候補を足す。結果はフラグとして確認画面に出す
-    for label, url in aggregator_targets(sns_items, a.qr):
+    for label, url in aggregator_targets(sns_items, qr_urls):
         try:
             found = expand_aggregator(url)
         except Exception as e:
@@ -326,6 +333,31 @@ def main():
                       "value": f"リンク集を展開（{label}）",
                       "flags": [{"type": "link_expanded",
                                  "detail": "追加: " + (" / ".join(added) if added else "（新規なし）"),
+                                 "candidates": []}]})
+    # QRコードのURLをSNSリンクとして足す（リンク集は展開側で処理済み）
+    qr_added = []
+    have = {(i.get("service"), i.get("value")) for i in sns_items}
+    for u in qr_urls:
+        host = urllib.parse.urlparse(u).hostname or ""
+        if host in AGGREGATOR_HOSTS:
+            continue
+        svc, val = normalize_sns("", u)
+        if svc and val:
+            key = (svc, val)
+        elif u.startswith("http"):
+            key = ("Web", u)
+        else:
+            qr_added.append(f"（URLでないQR: {u[:60]}）")
+            continue
+        if key not in have:
+            sns_items.append({"role": "sns", "service": key[0], "value": key[1], "flags": []})
+            have.add(key)
+            qr_added.append(f"{key[0]} {key[1]}")
+    if qr_added:
+        items.append({"role": "other", "service": None,
+                      "value": "QRコードから追加",
+                      "flags": [{"type": "qr_expanded",
+                                 "detail": "追加: " + " / ".join(qr_added),
                                  "candidates": []}]})
     handle_item = next((i for i in items if i.get("role") == "handle"), None)
 
