@@ -265,6 +265,7 @@ def main():
     ap.add_argument("--front-ocr", required=True)
     ap.add_argument("--qr", default="")
     ap.add_argument("--qr-file")
+    ap.add_argument("--retake-card")
     ap.add_argument("--back-webp")
     ap.add_argument("--back-photo")
     ap.add_argument("--back-ocr")
@@ -362,7 +363,22 @@ def main():
     handle_item = next((i for i in items if i.get("role") == "handle"), None)
 
     person_id, person_created = None, False
-    for it in sns_items:
+    if a.retake_card:
+        # 撮り直し: 同じカードレコードを更新する。人も同じレコードを使い、
+        # SNSリンクは撮り直し結果で置き換える（メモ・タグは保持）
+        s, retake = pb_call("GET", f"/api/collections/cards/records/{a.retake_card}", None, tok)
+        if s != 200:
+            print(json.dumps({"error": "retake card not found", "status": s}, ensure_ascii=False))
+            return
+        person_id = retake["person"]
+        if handle_item:
+            pb_call("PATCH", f"/api/collections/persons/records/{person_id}",
+                    {"handle": handle_item["value"]}, tok)
+        f = urllib.parse.urlencode({"filter": f"person='{person_id}'", "perPage": 200})
+        s, r = pb_call("GET", f"/api/collections/sns_links/records?{f}", None, tok)
+        for l in r.get("items", []):
+            pb_call("DELETE", f"/api/collections/sns_links/records/{l['id']}", None, tok)
+    for it in ([] if person_id else sns_items):
         f = urllib.parse.urlencode({"filter": f"service='{it.get('service')}' && account_id='{it['value']}'"})
         s, r = pb_call("GET", f"/api/collections/sns_links/records?{f}", token=tok)
         if r.get("items"):
@@ -415,10 +431,16 @@ def main():
         files["overlay_front"] = ("overlay_front.webp", open(a.front_overlay, "rb").read(), "image/webp")
     if a.back_overlay:
         files["overlay_back"] = ("overlay_back.webp", open(a.back_overlay, "rb").read(), "image/webp")
+    if a.retake_card:
+        fields.pop("person", None)
+        fields["qr_url"] = a.qr or ""
     data, ctype = multipart_form(fields, files)
-    s, card = pb_call("POST", "/api/collections/cards/records", token=tok, multipart=(data, ctype))
+    if a.retake_card:
+        s, card = pb_call("PATCH", f"/api/collections/cards/records/{a.retake_card}", None, tok, (data, ctype))
+    else:
+        s, card = pb_call("POST", "/api/collections/cards/records", None, tok, (data, ctype))
     if s != 200:
-        print(json.dumps({"error": "card create failed", "status": s, "detail": card}, ensure_ascii=False))
+        print(json.dumps({"error": "card save failed", "status": s, "detail": card}, ensure_ascii=False))
         return
 
     flags_count = sum(len(i.get("flags", [])) for i in items)

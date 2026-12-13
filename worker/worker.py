@@ -77,6 +77,8 @@ def process(tok, job):
         args += ["--event", job["event_name"]]
     if job.get("place"):
         args += ["--place", job["place"]]
+    if job.get("retake_card"):
+        args += ["--retake-card", job["retake_card"]]
     out = run(args, 900)
     result = json.loads(out[out.index("{"):])
     card_id = result["card_id"]

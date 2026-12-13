@@ -95,6 +95,7 @@
   .jobst-processing { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
   .jobmeta { min-width: 0; }
   .joberr { color: var(--danger); font-size: 12px; }
+  button.sub.danger { color: var(--danger); border-color: var(--danger); }
   .mt { margin-top: 12px; }
   .mt6 { margin-top: 6px; }
   label { display: block; font-size: 13px; margin: 10px 0 4px; color: var(--muted); }
@@ -590,6 +591,78 @@ async function renderReview() {
       } catch (e) { alert("保存に失敗: " + e.message); btn.disabled = false; }
     };
     el.appendChild(btn);
+    // --- 撮り直し / キャンセル ---
+    const actions = document.createElement("div");
+    actions.className = "row mt6";
+    actions.innerHTML = '<button class="sub retake-btn" type="button">撮り直し</button>' +
+      '<button class="sub danger cancel-btn" type="button">キャンセル（削除）</button>';
+    el.appendChild(actions);
+    const panel = document.createElement("div");
+    panel.className = "hidden";
+    panel.innerHTML =
+      '<p class="muted">同じレコードのまま写真を差し替えて再処理します。SNSリンクも撮り直し結果で置き換わります。裏面を省略すると既存の裏面を保持します。</p>' +
+      '<label>表面の写真（必須）</label><div class="pickrow">' +
+      '<label class="pickbtn">カメラで撮る<input type="file" accept="image/*" capture="environment" class="rt-front-cam" hidden></label>' +
+      '<label class="pickbtn">写真から選ぶ<input type="file" accept="image/*" class="rt-front-file" hidden></label>' +
+      '<span class="pickname rt-front-name">未選択</span></div>' +
+      '<label>裏面の写真（任意）</label><div class="pickrow">' +
+      '<label class="pickbtn">カメラで撮る<input type="file" accept="image/*" capture="environment" class="rt-back-cam" hidden></label>' +
+      '<label class="pickbtn">写真から選ぶ<input type="file" accept="image/*" class="rt-back-file" hidden></label>' +
+      '<span class="pickname rt-back-name">未選択</span></div>' +
+      '<button class="main rt-submit" type="button">撮り直しを送信</button><p class="muted rt-msg"></p>';
+    el.appendChild(panel);
+    const rtFiles = { front: null, back: null };
+    for (const side of ["front", "back"]) {
+      for (const kind of ["cam", "file"]) {
+        panel.querySelector(".rt-" + side + "-" + kind).addEventListener("change", e => {
+          const f = e.target.files[0];
+          if (f) { rtFiles[side] = f; panel.querySelector(".rt-" + side + "-name").textContent = f.name; }
+        });
+      }
+    }
+    actions.querySelector(".retake-btn").onclick = () => panel.classList.toggle("hidden");
+    panel.querySelector(".rt-submit").onclick = async () => {
+      const msg = panel.querySelector(".rt-msg");
+      if (!rtFiles.front) { msg.textContent = "表面の写真を選んでください。"; return; }
+      const fd = new FormData();
+      fd.append("photo_front", rtFiles.front);
+      if (rtFiles.back) fd.append("photo_back", rtFiles.back);
+      fd.append("status", "pending");
+      fd.append("retake_card", card.id);
+      if (card.event_name) fd.append("event_name", card.event_name);
+      if (card.place) fd.append("place", card.place);
+      if (card.event_date) fd.append("event_date", card.event_date.slice(0, 10));
+      msg.textContent = "アップロード中…";
+      try {
+        const res = await fetch(API + "/api/collections/intake_jobs/records", { method: "POST", headers: { Authorization: token }, body: fd });
+        if (!res.ok) throw new Error(res.status + " " + (await res.text()).slice(0, 200));
+        const job = await res.json();
+        msg.textContent = "受け付けました。読み取りが終わるとこの下書きが更新されます。";
+        panel.querySelector(".rt-submit").disabled = true;
+        const timer = setInterval(async () => {
+          try {
+            const j = await api("/api/collections/intake_jobs/records/" + job.id);
+            if (j.status === "done" || j.status === "error") {
+              clearInterval(timer);
+              await loadAll();
+              if (j.status === "error") alert("撮り直しの読み取りに失敗しました：" + (j.error_msg || ""));
+            }
+          } catch { clearInterval(timer); }
+        }, 6000);
+      } catch (e) { msg.textContent = "送信に失敗しました：" + e.message; }
+    };
+    actions.querySelector(".cancel-btn").onclick = async () => {
+      const others = (cardsByPerson[card.person] || []).filter(c => c.id !== card.id);
+      const note = others.length
+        ? "この下書き（名刺レコード）だけを削除します。人レコードは残ります。"
+        : "この下書きを削除します。この人の名刺が他に無いため、人レコードとSNSリンクも一緒に削除されます。";
+      if (!confirm(note + "\nよろしいですか？")) return;
+      try {
+        await api("/api/collections/cards/records/" + card.id, { method: "DELETE" });
+        if (!others.length) await api("/api/collections/persons/records/" + card.person, { method: "DELETE" });
+        await loadAll();
+      } catch (e) { alert("削除に失敗: " + e.message); }
+    };
     list.appendChild(el);
   }
 }
