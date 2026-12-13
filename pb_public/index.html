@@ -187,7 +187,7 @@ function serviceIconHTML(service) {
   return '<svg class="svcicon" viewBox="0 0 24 24" fill="' + fill + '" aria-hidden="true"><path d="' + d + '"/></svg>';
 }
 document.getElementById("svcList").innerHTML = FIXED_SERVICES.map(s => "<option value=\"" + s + "\">").join("");
-const FLAG_LABELS = {"glyph_confusion":"字形の混同かも","reading_ambiguous":"読みが複数あり","low_confidence":"読み取りが不確か","format_check":"形式が怪しいかも","label_missing":"SNSラベルなし","mismatch":"画像と不一致かも"};
+const FLAG_LABELS = {"glyph_confusion":"字形の混同かも","reading_ambiguous":"読みが複数あり","low_confidence":"読み取りが不確か","format_check":"形式が怪しいかも","label_missing":"SNSラベルなし","mismatch":"画像と不一致かも","link_expanded":"リンク集から展開","link_expand_failed":"リンク集を展開できなかった"};
 const URL_TEMPLATES = {
   "X": id => "https://x.com/" + id.replace(/^@/, ""),
   "YouTube": id => id.startsWith("@") ? "https://www.youtube.com/" + id : "",

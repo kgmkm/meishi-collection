@@ -50,6 +50,8 @@ DOMAIN_SERVICE = [
     ("tiktok.com", "TikTok"), ("github.com", "GitHub"),
     ("bsky.app", "Bluesky"), ("pixiv.net", "pixiv"),
     ("discord.gg", "Discord"), ("discord.com", "Discord"),
+    ("linktr.ee", "Linktree"), ("lit.link", "lit.link"), ("potofu.me", "POTOFU"),
+    ("threads.net", "Threads"), ("threads.com", "Threads"),
 ]
 
 
@@ -73,6 +75,84 @@ def normalize_sns(service, value):
             if parts:
                 v = parts[-1] if hit == "pixiv" else parts[0]
     return svc, v
+
+
+
+AGGREGATOR_HOSTS = {"linktr.ee": "Linktree", "lit.link": "lit.link", "potofu.me": "POTOFU"}
+MANUAL_ONLY_HOSTS = {"potofu.me"}  # ボット判定で直接取得できないため手動確認に回す
+
+
+def _fetch_page(url):
+    import subprocess
+    p = subprocess.run(
+        ["curl", "-sL", "--max-time", "20", "--max-filesize", "3000000",
+         "-A", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36",
+         "-H", "Accept-Language: ja", "-w", "\n%{http_code} %{url_effective}", url],
+        capture_output=True, text=True, timeout=30)
+    body, _, tail = p.stdout.rpartition("\n")
+    code, _, effective = tail.partition(" ")
+    return int(code or 0), effective.strip(), body
+
+
+def expand_aggregator(url):
+    """リンク集ページを取得し、SNSリンク候補 [(service, value), ...] を返す。失敗時は例外。"""
+    host = urllib.parse.urlparse(url).hostname or ""
+    if host in MANUAL_ONLY_HOSTS:
+        raise ValueError("ボット判定のため直接取得できない")
+    code, effective, html = _fetch_page(url)
+    eff_host = urllib.parse.urlparse(effective).hostname or ""
+    if code != 200 or eff_host not in AGGREGATOR_HOSTS:
+        raise ValueError(f"取得失敗（HTTP {code}）")
+    found, seen = [], set()
+    for raw in re.findall(r'https?://[^\s"\'<>\\]+', html):
+        u = raw.replace("&amp;", "&").rstrip(").,")
+        h = urllib.parse.urlparse(u).hostname or ""
+        if h in AGGREGATOR_HOSTS or h.endswith(".linktr.ee") or h.endswith(".lit.link") or h.endswith(".potofu.me"):
+            continue
+        if any(x in h for x in ("googletagmanager", "googleapis", "gstatic")):
+            continue
+        if h in ("schema.org", "www.w3.org", "w3.org"):
+            continue
+        if re.search(r"\.(css|js|png|jpe?g|svg|ico|woff2?|gif|webp)(\?|$)", u):
+            continue
+        svc, val = normalize_sns("", u)
+        if svc and val:
+            key = (svc, val)
+        elif not svc:
+            if urllib.parse.urlparse(u).path in ("", "/"):
+                continue
+            key = ("Web", u)
+        else:
+            continue
+        if key in seen:
+            continue
+        seen.add(key)
+        found.append(key)
+        if len(found) >= 20:
+            break
+    return found
+
+
+def aggregator_targets(sns_items, qr_url):
+    targets = []
+    label_map = {"linktree": ("Linktree", "linktr.ee"), "lit.link": ("lit.link", "lit.link"),
+                 "potofu": ("POTOFU", "potofu.me")}
+    for it in sns_items:
+        label = label_map.get((it.get("service") or "").strip().lower())
+        if label:
+            ident = str(it.get("value") or "").strip().strip("/").split("/")[-1]
+            if ident:
+                targets.append((label[0], f"https://{label[1]}/{ident}"))
+    if qr_url:
+        host = urllib.parse.urlparse(qr_url).hostname or ""
+        if host in AGGREGATOR_HOSTS:
+            targets.append((AGGREGATOR_HOSTS[host], qr_url))
+    uniq, seen = [], set()
+    for label, url in targets:
+        if url not in seen:
+            seen.add(url)
+            uniq.append((label, url))
+    return uniq
 
 
 def llm_check(front_webp_path, front_ocr, back_ocr, back_webp_path=None):
@@ -224,6 +304,29 @@ def main():
     sns_items = [i for i in items if i.get("role") == "sns" and i.get("value")]
     for i in sns_items:
         i["service"], i["value"] = normalize_sns(i.get("service"), i["value"])
+    # リンク集（Linktree等）を展開してSNS候補を足す。結果はフラグとして確認画面に出す
+    for label, url in aggregator_targets(sns_items, a.qr):
+        try:
+            found = expand_aggregator(url)
+        except Exception as e:
+            items.append({"role": "other", "service": None,
+                          "value": f"リンク集を展開できなかった（{label}）",
+                          "flags": [{"type": "link_expand_failed",
+                                     "detail": f"{url} : {e}。手動で確認してください",
+                                     "candidates": []}]})
+            continue
+        added = []
+        have = {(i.get("service"), i.get("value")) for i in sns_items}
+        for svc, val in found:
+            if (svc, val) in have:
+                continue
+            sns_items.append({"role": "sns", "service": svc, "value": val, "flags": []})
+            added.append(f"{svc} {val}")
+        items.append({"role": "other", "service": None,
+                      "value": f"リンク集を展開（{label}）",
+                      "flags": [{"type": "link_expanded",
+                                 "detail": "追加: " + (" / ".join(added) if added else "（新規なし）"),
+                                 "candidates": []}]})
     handle_item = next((i for i in items if i.get("role") == "handle"), None)
 
     person_id, person_created = None, False
