@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>名刺コレクション</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f4efe3, #1b1812);
+    --surface: light-dark(#fffdf6, #29241c);
+    --surface-2: light-dark(#efe8d6, #332c20);
+    --ink: light-dark(#2e2a23, #ece4d0);
+    --muted: light-dark(#6a6355, #a79c86);
+    --line: light-dark(#ddd2ba, #4a4130);
+    --accent: light-dark(#33526e, #8fb6d9);
+    --on-accent: light-dark(#ffffff, #15222e);
+    --warn-bg: light-dark(#faf0cd, #3a3118);
+    --warn-line: light-dark(#d9a521, #b98a1e);
+    --danger: light-dark(#b3261e, #e5736a);
+    --shadow: 0 1px 2px rgb(74 60 25 / .07), 0 6px 18px rgb(74 60 25 / .06);
+    --radius: 16px;
+    --radius-s: 10px;
+    accent-color: var(--accent);
+    scrollbar-color: var(--muted) var(--bg);
+  }
+  html { background: var(--bg); }
+  body, div, section, nav, input, textarea, select, button, img { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 560px; padding: 14px 14px 84px; background: var(--bg); color: var(--ink); line-height: 1.55; }
+  h1 { font-size: 20px; margin: 6px 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--line); letter-spacing: .02em; }
+  h2 { font-size: 16px; margin: 18px 0 8px; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); font-size: 13px; }
+  ::selection { background: var(--accent); color: var(--on-accent); }
+  input, textarea, select { width: 100%; padding: 10px; font-size: 16px; border-radius: var(--radius-s); border: 1px solid var(--line); margin-bottom: 8px; background: var(--surface); color: var(--ink); }
+  input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.main { width: 100%; padding: 12px; font-size: 16px; font-weight: 600; border: none; border-radius: var(--radius-s); background: var(--accent); color: var(--on-accent); cursor: pointer; margin-top: 10px; }
+  button.main:disabled { opacity: .55; }
+  button.sub { padding: 7px 12px; border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--surface); cursor: pointer; color: var(--ink); }
+  .search { border-radius: 999px; padding: 11px 16px; }
+  .person { display: flex; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; cursor: pointer; align-items: flex-start; box-shadow: var(--shadow); }
+  .person:active { background: var(--surface-2); }
+  .person img.thumb { width: 64px; height: 64px; object-fit: cover; border-radius: var(--radius-s); flex: none; background: var(--surface-2); border: 1px solid var(--line); }
+  .p-main { min-width: 0; flex: 1; }
+  .evmeta { margin-top: 5px; }
+  .person .handle { font-weight: 700; font-size: 16px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; text-decoration: none; color: var(--ink); background: color-mix(in srgb, var(--c, #999) 10%, var(--surface)); }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c, #999); }
+  a.badge { cursor: pointer; }
+  .cardimg { width: 100%; border-radius: 12px; margin-bottom: 8px; border: 1px solid var(--line); background: var(--surface); }
+  .flag { background: var(--warn-bg); border-left: 4px solid var(--warn-line); padding: 10px 12px; margin: 8px 0; border-radius: 8px; font-size: 14px; }
+  .flag.resolved { opacity: .5; }
+  .flag .tgtwrap { margin-top: 6px; }
+  .flag .tgt { width: auto; display: inline-block; padding: 4px 8px; font-size: 14px; margin-bottom: 0; }
+  .flag .sub { margin-top: 6px; }
+  .cand { display: inline-block; margin: 4px 4px 0 0; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent); background: var(--surface); cursor: pointer; font-size: 14px; color: var(--accent); }
+  .draft { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  .hist { border-left: 3px solid var(--line); padding: 4px 0 4px 10px; margin: 8px 0; font-size: 14px; }
+  #tabbar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--surface); border-top: 1px solid var(--line); max-width: 560px; margin: 0 auto; }
+  #tabbar button { flex: 1; padding: 12px 0 14px; font-size: 13px; background: none; border: none; cursor: pointer; color: var(--muted); }
+  #tabbar button.active { color: var(--accent); font-weight: 700; box-shadow: inset 0 2px 0 var(--accent); }
+  .pill { background: var(--danger); color: #fff; border-radius: 999px; padding: 0 6px; font-size: 11px; margin-left: 2px; }
+  #overlay { position: fixed; inset: 0; background: rgba(0,0,0,.9); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  #overlay img { max-width: 96vw; max-height: 92vh; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .row > .r-service { flex: 0 0 34%; }
+  .row > .r-del { flex: 0 0 auto; }
+  .sns-rows .row { align-items: center; }
+  .rowc { align-items: center; }
+  .linkrow { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; }
+  .linkmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; font: inherit; }
+  .linkmain .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c, #999); }
+  .svcicon { width: 14px; height: 14px; flex: none; }
+  .badge .svcicon { width: 12px; height: 12px; }
+  .linkmain .svc { flex: none; font-weight: 600; }
+  .linkmain .acct { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+  .menuwrap { position: relative; flex: none; }
+  .iconbtn { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; font-size: 15px; line-height: 1; padding: 0; }
+  .menu { position: absolute; right: 0; top: 38px; z-index: 6; display: flex; flex-direction: column; min-width: 100px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface); box-shadow: 0 6px 18px rgba(60, 45, 20, .18); overflow: hidden; }
+  .menu.hidden { display: none; }
+  .menu button { padding: 9px 12px; border: 0; background: none; color: var(--ink); cursor: pointer; text-align: left; font: inherit; }
+  .menu button[data-act="del"] { color: var(--danger); }
+  .linkedit { flex: 1; }
+  input[type="file"] { border: 0; background: none; padding: 8px 0; }
+  .jobrow { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .jobst { flex: none; font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; background: var(--surface-2); }
+  .jobst-done { background: color-mix(in srgb, #4c9a3f 18%, var(--surface)); }
+  .jobst-error { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger); }
+  .jobst-processing { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+  .jobmeta { min-width: 0; }
+  .joberr { color: var(--danger); font-size: 12px; }
+  .mt { margin-top: 12px; }
+  .mt6 { margin-top: 6px; }
+  label { display: block; font-size: 13px; margin: 10px 0 4px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div id="loginView">
+  <h1>名刺コレクション</h1>
+  <label>メールアドレス</label>
+  <input id="email" type="email" autocomplete="username">
+  <label>パスワード</label>
+  <input id="password" type="password" autocomplete="current-password">
+  <button class="main" id="loginBtn">ログイン</button>
+  <p class="muted" id="loginMsg"></p>
+</div>
+
+<div id="appView" class="hidden">
+  <section id="view-people">
+    <h1>名刺コレクション</h1>
+    <input id="search" class="search" type="search" placeholder="ハンドル・よみ・SNS・メモ・イベントを検索">
+    <div id="peopleList"></div>
+    <p class="muted" id="peopleEmpty"></p>
+  </section>
+
+  <section id="view-detail" class="hidden">
+    <button class="sub" id="backBtn">← 一覧へ</button>
+    <div id="detailBody"></div>
+  </section>
+
+  <section id="view-review" class="hidden">
+    <h1>下書き確認</h1>
+    <p class="muted" id="reviewCounts"></p>
+    <div id="draftList"></div>
+    <p class="muted" id="reviewEmpty"></p>
+  </section>
+
+  <section id="view-add" class="hidden">
+    <h1>名刺を追加</h1>
+    <p class="muted">名刺の写真を選ぶと、サーバ側で四隅検出・OCR・LLMチェックまで自動で回して、下書きとして「確認」タブに入ります。1枚あたり数分かかります。</p>
+    <label>表面の写真（必須）</label>
+    <input type="file" id="jobFront" accept="image/*">
+    <label>裏面の写真（任意）</label>
+    <input type="file" id="jobBack" accept="image/*">
+    <label>イベント名（任意）</label>
+    <input id="jobEvent" placeholder="例：AIフェスティバル 2025">
+    <label>日付（任意）</label>
+    <input type="date" id="jobDate">
+    <label>場所（任意）</label>
+    <input id="jobPlace" placeholder="例：ベルサール秋葉原">
+    <button class="main" id="jobSubmit" type="button">読み取りを開始</button>
+    <p id="jobMsg"></p>
+    <h2>取り込み履歴</h2>
+    <div id="jobList"></div>
+    <p class="muted">チャットで夜花に写真を送る形でも、今まで通り取り込めます。</p>
+  </section>
+
+  <nav id="tabbar">
+    <button data-tab="people" class="active">人一覧</button>
+    <button data-tab="review">確認<span id="draftBadge"></span></button>
+    <button data-tab="add">＋ 追加</button>
+    <button data-tab="logout">ログアウト</button>
+  </nav>
+</div>
+
+<div id="overlay" class="hidden"><img id="overlayImg" alt=""></div>
+<datalist id="svcList"></datalist>
+
+<script>
+const API = location.origin;
+let token = localStorage.getItem("pb_token") || "";
+let persons = [], linksByPerson = {}, cardsByPerson = {}, drafts = [];
+const imgCache = {};
+
+const FIXED_SERVICES = ["X","YouTube","Instagram","note","pixiv","GitHub","Bluesky","Misskey","Discord","LINE","Facebook","TikTok","Twitch","BOOTH","Skeb"];
+const SERVICE_COLORS = {"X":"#000","YouTube":"#f00","Instagram":"#e1306c","note":"#2cb696","pixiv":"#0096fa","GitHub":"#666","Bluesky":"#0285ff","Misskey":"#96c94e","Discord":"#5865f2","LINE":"#06c755","Facebook":"#1877f2","TikTok":"#fe2c55","Twitch":"#9146ff","BOOTH":"#fc4d50","Skeb":"#0f9d58"};
+const SERVICE_ICONS = {"X": "M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z", "YouTube": "M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z", "Instagram": "M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077", "note": "M0 .279c4.623 0 10.953-.235 15.498-.117 6.099.156 8.39 2.813 8.468 9.374.077 3.71 0 14.335 0 14.335h-6.598c0-9.296.04-10.83 0-13.759-.078-2.578-.814-3.807-2.795-4.041-2.097-.235-7.975-.04-7.975-.04v17.84H0Z", "pixiv": "M4.94 0A4.953 4.953 0 0 0 0 4.94v14.12A4.953 4.953 0 0 0 4.94 24h14.12A4.953 4.953 0 0 0 24 19.06c-.014 1.355 0-14.12 0-14.12A4.953 4.953 0 0 0 19.06 0Zm1.783 5.465h.904a.37.37 0 0 1 .31.17l.752 1.17a6.172 6.172 0 0 1 10.01 4.834 6.172 6.172 0 0 1-9.394 5.265v2.016a.37.37 0 0 1-.37.367H6.724a.37.37 0 0 1-.37-.367V5.834a.37.37 0 0 1 .37-.37m5.804 2.951a3.222 3.222 0 1 0-.002 6.443 3.222 3.222 0 0 0 .002-6.443", "GitHub": "M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12", "Bluesky": "M5.202 2.857C7.954 4.922 10.913 9.11 12 11.358c1.087-2.247 4.046-6.436 6.798-8.501C20.783 1.366 24 .213 24 3.883c0 .732-.42 6.156-.667 7.037-.856 3.061-3.978 3.842-6.755 3.37 4.854.826 6.089 3.562 3.422 6.299-5.065 5.196-7.28-1.304-7.847-2.97-.104-.305-.152-.448-.153-.327 0-.121-.05.022-.153.327-.568 1.666-2.782 8.166-7.847 2.97-2.667-2.737-1.432-5.473 3.422-6.3-2.777.473-5.899-.308-6.755-3.369C.42 10.04 0 4.615 0 3.883c0-3.67 3.217-2.517 5.202-1.026", "Misskey": "M8.91076 16.8915c-1.03957.0038-1.93213-.6294-2.35267-1.366-.22516-.3217-.66989-.4364-.6761 0v2.0148c0 .8094-.29152 1.5097-.87581 2.1002-.56755.573-1.25977.8595-2.0779.8595-.80014 0-1.49298-.2865-2.07727-.8601C.28408 19.05 0 18.3497 0 17.5403V6.45968c0-.62378.17553-1.18863.52599-1.69455.36657-.52284.83426-.88582 1.4018-1.08769a2.84574 2.84574 0 0 1 1.00049-.17742c.90125 0 1.65239.35421 2.25281 1.06262l2.99713 3.51572c.06699.05016.263.43696.73192.43696.47016 0 .6916-.3868.75796-.43758l2.9717-3.5151c.6178-.70841 1.377-1.06262 2.2782-1.06262.3337 0 .6675.05893 1.0012.17742.5669.20187 1.0259.56422 1.377 1.08769.3665.50592.5501 1.07077.5501 1.69455V17.5403c0 .8094-.2915 1.5097-.8758 2.1002-.5675.573-1.2604.8595-2.0779.8595-.8008 0-1.493-.2865-2.0779-.8601-.5669-.5899-.8504-1.2902-.8504-2.0996v-2.0148c-.0496-.5499-.5303-.2032-.7009 0-.4503.8431-1.31369 1.3616-2.35264 1.366ZM21.447 8.60998c-.7009 0-1.3015-.24449-1.8019-.73348-.4838-.50571-.7257-1.11277-.7257-1.82118s.2419-1.30711.7257-1.79611c.5004-.50571 1.101-.75856 1.8019-.75856.7009 0 1.3017.25285 1.8025.75856.5003.489.7505 1.0877.7505 1.79611 0 .70841-.2502 1.31547-.7505 1.82118-.5008.48899-1.1016.73348-1.8025.73348Zm.0248.50655c.7009 0 1.2935.25285 1.7777.75856.5003.50571.7505 1.11301.7505 1.82181v6.2484c0 .7084-.2502 1.3155-.7505 1.8212-.4838.489-1.0764.7335-1.7777.7335-.7005 0-1.3011-.2445-1.8019-.7335-.5003-.5057-.7505-1.1128-.7505-1.8212v-6.2484c0-.7084.2502-1.3157.7505-1.82181.5004-.50571 1.101-.75856 1.8019-.75856Z", "Discord": "M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z", "LINE": "M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314", "Facebook": "M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z", "TikTok": "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z", "Twitch": "M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"};
+function serviceIconHTML(service) {
+  const d = SERVICE_ICONS[service];
+  if (!d) return '<span class="dot" style="--c:' + (SERVICE_COLORS[service] || "#999") + '"></span>';
+  const fill = service === "X" ? "currentColor" : (SERVICE_COLORS[service] || "#999");
+  return '<svg class="svcicon" viewBox="0 0 24 24" fill="' + fill + '" aria-hidden="true"><path d="' + d + '"/></svg>';
+}
+document.getElementById("svcList").innerHTML = FIXED_SERVICES.map(s => "<option value=\"" + s + "\">").join("");
+const FLAG_LABELS = {"glyph_confusion":"字形の混同かも","reading_ambiguous":"読みが複数あり","low_confidence":"読み取りが不確か","format_check":"形式が怪しいかも","label_missing":"SNSラベルなし","mismatch":"画像と不一致かも"};
+const URL_TEMPLATES = {
+  "X": id => "https://x.com/" + id.replace(/^@/, ""),
+  "YouTube": id => id.startsWith("@") ? "https://www.youtube.com/" + id : "",
+  "Instagram": id => "https://www.instagram.com/" + id.replace(/^@/, ""),
+  "GitHub": id => "https://github.com/" + id.replace(/^@/, ""),
+  "Bluesky": id => "https://bsky.app/profile/" + id.replace(/^@/, ""),
+  "note": id => "https://note.com/" + id.replace(/^@/, ""),
+  "pixiv": id => /^\d+$/.test(id) ? "https://www.pixiv.net/users/" + id : "",
+  "Discord": id => /^[\w-]+$/.test(id) ? "https://discord.gg/" + id : "",
+};
+
+async function api(path, opts = {}) {
+  const res = await fetch(API + path, {
+    ...opts,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: token } : {}), ...(opts.headers || {}) },
+  });
+  if (!res.ok) throw new Error(res.status + " " + (await res.text()));
+  return res.status === 204 ? null : res.json();
+}
+
+async function fileURL(collection, recordId, filename, thumb) {
+  const key = collection + "/" + recordId + "/" + filename + "/" + (thumb || "");
+  if (imgCache[key]) return imgCache[key];
+  const q = thumb ? "?thumb=" + thumb : "";
+  const res = await fetch(API + "/api/files/" + collection + "/" + recordId + "/" + filename + q, { headers: { Authorization: token } });
+  if (!res.ok) return "";
+  const url = URL.createObjectURL(await res.blob());
+  imgCache[key] = url;
+  return url;
+}
+
+function esc(s) { const d = document.createElement("div"); d.textContent = s || ""; return d.innerHTML; }
+
+function cleanAccountId(link) {
+  let id = (link.account_id || "").trim();
+  const m = id.match(/^(?:https?:\/\/)?(?:www\.)?[^\/]+\/(.+)$/);
+  if (m && URL_TEMPLATES[link.service]) id = m[1].replace(/\/$/, "");
+  return id;
+}
+
+function displayAccount(link) {
+  let id = cleanAccountId(link);
+  if (!id) return "";
+  if (["X", "YouTube", "Instagram", "TikTok"].includes(link.service) && !id.startsWith("@") && !id.includes("/")) id = "@" + id;
+  return id;
+}
+
+function linkURL(link) {
+  if (link.url) return link.url;
+  const t = URL_TEMPLATES[link.service];
+  return t ? t(cleanAccountId(link)) : "";
+}
+
+function badgeHTML(link) {
+  const color = SERVICE_COLORS[link.service] || "#999";
+  const url = linkURL(link);
+  const inner = serviceIconHTML(link.service) + esc(link.service) + (link.account_id ? " " + esc(displayAccount(link)) : "");
+  return url
+    ? '<a class="badge" style="--c:' + color + '" href="' + esc(url) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">' + inner + "</a>"
+    : '<span class="badge" style="--c:' + color + '">' + inner + "</span>";
+}
+
+async function loadAll() {
+  const [p, l, c] = await Promise.all([
+    api("/api/collections/persons/records?perPage=200"),
+    api("/api/collections/sns_links/records?perPage=500"),
+    api("/api/collections/cards/records?perPage=200"),
+  ]);
+  persons = p.items;
+  linksByPerson = {}; cardsByPerson = {}; drafts = [];
+  for (const link of l.items) (linksByPerson[link.person] ||= []).push(link);
+  for (const card of c.items) {
+    (cardsByPerson[card.person] ||= []).push(card);
+    if (card.review_status === "draft") drafts.push(card);
+  }
+  for (const k in cardsByPerson) cardsByPerson[k].sort((a, b) => (a.created < b.created ? 1 : -1));
+  const badge = document.getElementById("draftBadge");
+  badge.innerHTML = drafts.length ? '<span class="pill">' + drafts.length + "</span>" : "";
+  renderPeople(document.getElementById("search").value || "");
+  renderReview();
+}
+
+function personMatches(person, q) {
+  if (!q) return true;
+  const hay = [person.handle, person.reading, person.real_name, person.circle, person.memo, JSON.stringify(person.tags || "")]
+    .concat((linksByPerson[person.id] || []).map(l => l.service + " " + l.account_id))
+    .concat((cardsByPerson[person.id] || []).map(c => (c.event_name || "") + " " + (c.place || "")))
+    .join(" ").toLowerCase();
+  return q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+}
+
+function latestCard(personId) { return (cardsByPerson[personId] || [])[0] || null; }
+
+async function renderPeople(q) {
+  const list = document.getElementById("peopleList");
+  list.innerHTML = "";
+  const hits = persons.filter(p => personMatches(p, q));
+  document.getElementById("peopleEmpty").textContent = hits.length ? "" : "見つかりませんでした。";
+  hits.sort((a, b) => {
+    const ca = latestCard(a.id), cb = latestCard(b.id);
+    return (cb?.created || "") < (ca?.created || "") ? -1 : 1;
+  });
+  for (const person of hits) {
+    const el = document.createElement("div");
+    el.className = "person";
+    const card = latestCard(person.id);
+    const links = linksByPerson[person.id] || [];
+    el.innerHTML =
+      '<img class="thumb" alt="">' +
+      '<div class="p-main"><div class="handle">' + esc(person.handle) + "</div>" +
+      (person.reading ? '<div class="muted">' + esc(person.reading) + "</div>" : "") +
+      '<div class="badges">' + links.map(badgeHTML).join("") + "</div>" +
+      (card && (card.event_name || card.event_date) ? '<div class="muted evmeta">' + esc(card.event_name || "") + " " + esc((card.event_date || "").slice(0, 10)) + "</div>" : "") +
+      "</div>";
+    const img = el.querySelector("img.thumb");
+    if (card && card.image_front) fileURL("cards", card.id, card.image_front, "200x200").then(u => { if (u) img.src = u; });
+    else img.style.display = "none";
+    el.onclick = () => showDetail(person.id);
+    list.appendChild(el);
+  }
+}
+
+async function showDetail(personId) {
+  const person = persons.find(p => p.id === personId);
+  if (!person) return;
+  const links = linksByPerson[personId] || [];
+  const cards = cardsByPerson[personId] || [];
+  const body = document.getElementById("detailBody");
+  body.innerHTML =
+    "<h1>" + esc(person.handle) + "</h1>" +
+    (person.reading ? '<p class="muted">よみ：' + esc(person.reading) + "</p>" : "") +
+    (person.circle ? '<p class="muted">サークル：' + esc(person.circle) + "</p>" : "") +
+    '<h2>SNS</h2><div class="badges" id="detailBadges">' + links.map(badgeHTML).join("") + "</div>" +
+    '<div id="linkEditor"></div>' +
+    "<h2>名刺</h2>" + cards.map(c =>
+      '<div>' +
+      (c.image_front ? '<img class="cardimg" data-card="' + c.id + '" data-file="' + esc(c.image_front) + '">' : "") +
+      (c.image_back ? '<img class="cardimg" data-card="' + c.id + '" data-file="' + esc(c.image_back) + '">' : "") +
+      '<div class="hist">' + esc(c.event_name || "") + " " + esc((c.event_date || "").slice(0, 10)) + (c.place ? " ＠" + esc(c.place) : "") +
+      (c.memo ? "<br>" + esc(c.memo) : "") +
+      (c.qr_url ? '<br><a href="' + esc(c.qr_url) + '" target="_blank" rel="noopener">' + esc(c.qr_url) + "</a>" : "") +
+      "</div></div>").join("") +
+    '<h2>メモ</h2><textarea id="memoEdit" rows="3">' + esc(person.memo || "") + "</textarea>" +
+    '<label>タグ（カンマ区切り）</label><input id="tagsEdit" value="' + esc(Array.isArray(person.tags) ? person.tags.join(", ") : "") + '">' +
+    '<button class="main" id="savePerson">保存</button>';
+  body.querySelectorAll("img.cardimg").forEach(img => {
+    fileURL("cards", img.dataset.card, img.dataset.file).then(u => { if (u) img.src = u; });
+    img.onclick = () => {
+      document.getElementById("overlayImg").src = img.src;
+      document.getElementById("overlay").classList.remove("hidden");
+    };
+  });
+  // SNSリンク編集（固定カテゴリ＋フリー入力）
+  const ed = document.getElementById("linkEditor");
+  ed.innerHTML =
+    '<div class="row mt"><select id="newService">' +
+    FIXED_SERVICES.map(s => '<option>' + s + "</option>").join("") + '<option value="__free">（フリー入力）</option></select>' +
+    '<input id="newServiceFree" placeholder="サービス名（フリー）" class="hidden"></div>' +
+    '<div class="row"><input id="newAccount" placeholder="アカウントID"><input id="newUrl" placeholder="URL（任意）"></div>' +
+    '<button class="sub" id="addLink">SNSを追加</button>';
+  const svcSel = ed.querySelector("#newService"), svcFree = ed.querySelector("#newServiceFree");
+  svcSel.onchange = () => svcFree.classList.toggle("hidden", svcSel.value !== "__free");
+  ed.querySelector("#addLink").onclick = async () => {
+    const service = svcSel.value === "__free" ? svcFree.value.trim() : svcSel.value;
+    const account_id = ed.querySelector("#newAccount").value.trim();
+    if (!service || !account_id) { alert("サービス名とIDを入れてください"); return; }
+    await api("/api/collections/sns_links/records", { method: "POST", body: JSON.stringify({ person: personId, service, account_id, url: ed.querySelector("#newUrl").value.trim() }) });
+    await loadAll(); showDetail(personId);
+  };
+  const listBox = document.createElement("div");
+  ed.appendChild(listBox);
+  function renderLinkList() {
+    listBox.innerHTML = "";
+    for (const l of links) {
+      const row = document.createElement("div");
+      row.className = "linkrow";
+      const color = SERVICE_COLORS[l.service] || "#999";
+      const url = linkURL(l);
+      row.innerHTML =
+        '<button class="linkmain" type="button">' + serviceIconHTML(l.service) +
+        '<span class="svc">' + esc(l.service) + '</span>' +
+        '<span class="acct">' + esc(displayAccount(l)) + '</span></button>' +
+        '<span class="menuwrap"><button class="iconbtn" type="button" aria-label="メニュー">…</button>' +
+        '<span class="menu hidden"><button type="button" data-act="edit">編集</button><button type="button" data-act="del">削除</button></span></span>';
+      const main = row.querySelector(".linkmain");
+      if (url) main.onclick = () => window.open(url, "_blank", "noopener");
+      else main.style.cursor = "default";
+      const menu = row.querySelector(".menu");
+      row.querySelector(".iconbtn").onclick = (e) => {
+        e.stopPropagation();
+        listBox.querySelectorAll(".menu").forEach(m => { if (m !== menu) m.classList.add("hidden"); });
+        menu.classList.toggle("hidden");
+      };
+      menu.querySelector('[data-act="del"]').onclick = async () => {
+        if (!confirm("このSNSリンクを削除しますか？")) return;
+        await api("/api/collections/sns_links/records/" + l.id, { method: "DELETE" });
+        await loadAll(); showDetail(personId);
+      };
+      menu.querySelector('[data-act="edit"]').onclick = () => {
+        menu.classList.add("hidden");
+        row.innerHTML =
+          '<div class="linkedit">' +
+          '<div class="row"><input class="e-service" list="svcList" value="' + esc(l.service) + '"><input class="e-account" value="' + esc(l.account_id || "") + '"></div>' +
+          '<div class="row mt6"><input class="e-url" placeholder="URL（任意）" value="' + esc(l.url || "") + '"></div>' +
+          '<div class="row mt6"><button class="sub e-save" type="button">保存</button><button class="sub e-cancel" type="button">キャンセル</button></div></div>';
+        row.querySelector(".e-cancel").onclick = () => renderLinkList();
+        row.querySelector(".e-save").onclick = async () => {
+          const service = row.querySelector(".e-service").value.trim();
+          const account_id = row.querySelector(".e-account").value.trim();
+          if (!service || !account_id) { alert("サービス名とIDを入れてください"); return; }
+          await api("/api/collections/sns_links/records/" + l.id, { method: "PATCH", body: JSON.stringify({ service, account_id, url: row.querySelector(".e-url").value.trim() }) });
+          await loadAll(); showDetail(personId);
+        };
+      };
+      listBox.appendChild(row);
+    }
+  }
+  renderLinkList();
+  document.getElementById("savePerson").onclick = async () => {
+    const tags = document.getElementById("tagsEdit").value.split(",").map(s => s.trim()).filter(Boolean);
+    await api("/api/collections/persons/records/" + personId, { method: "PATCH", body: JSON.stringify({ memo: document.getElementById("memoEdit").value, tags }) });
+    await loadAll(); showDetail(personId);
+  };
+  switchView("detail");
+}
+
+function flagsOf(card) {
+  let f = card.review_flags;
+  if (typeof f === "string") { try { f = JSON.parse(f); } catch { f = null; } }
+  return f && Array.isArray(f.items) ? f : { items: [], summary: "" };
+}
+
+function cornersOf(card) {
+  let c = card.corners;
+  if (typeof c === "string") { try { c = JSON.parse(c); } catch { c = null; } }
+  return c || {};
+}
+const METHOD_LABELS = { lcnet100: "AIモデル", canny: "古典（輪郭）", saturation: "古典（彩度）", "canny-unvalidated": "古典（輪郭・未検証）", rectified: "補正済み画像" };
+function cornerLine(card) {
+  const c = cornersOf(card);
+  const parts = [];
+  for (const [side, label] of [["front", "表面"], ["back", "裏面"]]) {
+    const s = c[side];
+    if (!s || !s.method) continue;
+    let t = label + "：" + (METHOD_LABELS[s.method] || s.method);
+    if (Array.isArray(s.confidences) && s.confidences.length) t += "（最小信頼度 " + Math.min(...s.confidences).toFixed(2) + "）";
+    parts.push(t);
+  }
+  return parts.length ? '<p class="muted">四隅検出 ' + parts.join("／") + "</p>" : "";
+}
+
+async function renderReview() {
+  document.getElementById("reviewCounts").textContent = "下書き " + drafts.length + " 件";
+  const list = document.getElementById("draftList");
+  list.innerHTML = "";
+  document.getElementById("reviewEmpty").textContent = drafts.length ? "" : "下書きはありません。";
+  for (const card of drafts) {
+    const person = persons.find(p => p.id === card.person) || {};
+    const { items, summary } = flagsOf(card);
+    const el = document.createElement("div");
+    el.className = "draft";
+    el.innerHTML = (card.image_front ? '<img class="cardimg">' : "") + (card.image_back ? '<img class="cardimg backimg">' : "") +
+      ((card.overlay_front || card.overlay_back) ? '<div class="muted mt6">四隅検出（枠付き写真）</div>' : "") +
+      (card.overlay_front ? '<img class="cardimg ovlimg">' : "") + (card.overlay_back ? '<img class="cardimg backovl">' : "") +
+      cornerLine(card) + "<p>" + esc(summary) + "</p>";
+    const img = el.querySelector("img");
+    if (img) fileURL("cards", card.id, card.image_front).then(u => { if (u) img.src = u; });
+    const bimg = el.querySelector("img.backimg");
+    if (bimg) fileURL("cards", card.id, card.image_back).then(u => { if (u) bimg.src = u; });
+    const oimg = el.querySelector("img.ovlimg");
+    if (oimg) fileURL("cards", card.id, card.overlay_front).then(u => { if (u) oimg.src = u; });
+    const obimg = el.querySelector("img.backovl");
+    if (obimg) fileURL("cards", card.id, card.overlay_back).then(u => { if (u) obimg.src = u; });
+
+    // --- フィールド編集エリア ---
+    const form = document.createElement("div");
+    form.innerHTML =
+      '<label>ハンドル名</label><input class="f-handle" value="' + esc(person.handle || "") + '">' +
+      '<label>よみ（任意）</label><input class="f-reading" value="' + esc(person.reading || "") + '">' +
+      '<label>SNS</label><div class="sns-rows"></div>' +
+      '<button class="sub add-sns" type="button">＋ SNSを追加</button>' +
+      '<label>メモ</label><textarea class="f-memo" rows="2">' + esc(person.memo || "") + "</textarea>";
+    el.appendChild(form);
+    const handleInput = form.querySelector(".f-handle");
+    const readingInput = form.querySelector(".f-reading");
+    const memoInput = form.querySelector(".f-memo");
+    const rowsBox = form.querySelector(".sns-rows");
+    const rowByAccount = {};
+    function addSnsRow(link, accountHint) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML =
+        '<input class="r-service" list="svcList" placeholder="サービス名" value="' + esc(link?.service || "") + '">' +
+        '<input class="r-account" placeholder="アカウントID" value="' + esc(link?.account_id || accountHint || "") + '">' +
+        '<button class="sub r-del" type="button">削除</button>';
+      if (link?.id) row.dataset.linkId = link.id;
+      row.querySelector(".r-del").onclick = () => { row.remove(); };
+      rowsBox.appendChild(row);
+      const acct = link?.account_id || accountHint;
+      if (acct) rowByAccount[acct] = row;
+      return row;
+    }
+    const existingLinks = linksByPerson[card.person] || [];
+    for (const link of existingLinks) addSnsRow(link);
+    for (const item of items.filter(i => i.role === "sns")) {
+      if (!existingLinks.some(l => l.account_id === item.value)) addSnsRow(null, item.value);
+    }
+    form.querySelector(".add-sns").onclick = () => addSnsRow(null);
+
+    // --- フラグ（反映先を選んで候補を適用／却下） ---
+    const flagStates = [];
+    items.forEach((item, ii) => {
+      (item.flags || []).forEach((fl, fi) => {
+        const d = document.createElement("div");
+        d.className = "flag";
+        const defaultTarget =
+          item.role === "sns" ? (fl.type === "label_missing" ? "service" : "account") :
+          item.role === "handle" ? (fl.type === "reading_ambiguous" ? "reading" : "handle") : "ignore";
+        d.innerHTML =
+          "<b>" + esc(FLAG_LABELS[fl.type] || fl.type) + "</b>（対象: " + esc(item.value) + ")<br>" + esc(fl.detail || "") +
+          '<div class="tgtwrap">反映先: <select class="tgt">' +
+          '<option value="handle">ハンドル名</option><option value="reading">よみ</option>' +
+          '<option value="service">SNSのサービス名</option><option value="account">SNSのアカウントID</option><option value="memo">メモに追記</option>' +
+          '<option value="ignore">無視する</option></select></div>';
+        const tgt = d.querySelector(".tgt");
+        tgt.value = defaultTarget;
+        const state = { resolution: "" };
+        flagStates.push(state);
+        const chipBox = document.createElement("div");
+        for (const c of fl.candidates || []) {
+          const b = document.createElement("button");
+          b.className = "cand"; b.textContent = "候補: " + c;
+          b.onclick = () => {
+            const t = tgt.value;
+            if (t === "handle") handleInput.value = c;
+            else if (t === "reading") readingInput.value = c;
+            else if (t === "service") {
+              const target = rowByAccount[item.value];
+              if (target) target.querySelector(".r-service").value = c;
+            } else if (t === "account") {
+              const target = rowByAccount[item.value];
+              if (target) target.querySelector(".r-account").value = c;
+            } else if (t === "memo") {
+              memoInput.value = (memoInput.value ? memoInput.value + "\n" : "") + item.value + " → " + c;
+            }
+            if (t !== "ignore") {
+              state.resolution = "applied:" + t;
+              d.classList.add("resolved");
+              b.textContent = "✓ " + c;
+            }
+          };
+          chipBox.appendChild(b);
+        }
+        d.appendChild(chipBox);
+        const dismiss = document.createElement("button");
+        dismiss.className = "sub"; dismiss.textContent = "却下";
+        dismiss.onclick = () => {
+          state.resolution = state.resolution === "dismissed" ? "" : "dismissed";
+          d.classList.toggle("resolved", state.resolution === "dismissed");
+          dismiss.textContent = state.resolution === "dismissed" ? "却下を取り消す" : "却下";
+        };
+        d.appendChild(dismiss);
+        el.appendChild(d);
+      });
+    });
+
+    const btn = document.createElement("button");
+    btn.className = "main"; btn.textContent = "確認済みにする";
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await api("/api/collections/persons/records/" + person.id, { method: "PATCH", body: JSON.stringify({ handle: handleInput.value, reading: readingInput.value, memo: memoInput.value }) });
+        // SNS同期：行にあるものは作成/更新、行から消えた既存リンクは削除
+        const seen = new Set();
+        for (const row of rowsBox.querySelectorAll(".row")) {
+          const service = row.querySelector(".r-service").value.trim();
+          const account_id = row.querySelector(".r-account").value.trim();
+          if (!service || !account_id) continue;
+          if (row.dataset.linkId) {
+            seen.add(row.dataset.linkId);
+            const orig = existingLinks.find(l => l.id === row.dataset.linkId);
+            if (orig && (orig.service !== service || orig.account_id !== account_id)) {
+              await api("/api/collections/sns_links/records/" + row.dataset.linkId, { method: "PATCH", body: JSON.stringify({ service, account_id }) });
+            }
+          } else {
+            await api("/api/collections/sns_links/records", { method: "POST", body: JSON.stringify({ person: person.id, service, account_id, url: "" }) });
+          }
+        }
+        for (const link of existingLinks) {
+          if (!seen.has(link.id) && ![...rowsBox.querySelectorAll(".row")].some(r => r.dataset.linkId === link.id)) {
+            await api("/api/collections/sns_links/records/" + link.id, { method: "DELETE" });
+          }
+        }
+        // フラグの解決状態を記録してから確定
+        const annotated = flagsOf(card);
+        let fi2 = 0;
+        for (const item of annotated.items) for (const fl of item.flags || []) { fl.resolution = flagStates[fi2]?.resolution || "pending"; fi2++; }
+        await api("/api/collections/cards/records/" + card.id, { method: "PATCH", body: JSON.stringify({ review_status: "confirmed", review_flags: annotated }) });
+        await loadAll(); switchView("review");
+      } catch (e) { alert("保存に失敗: " + e.message); btn.disabled = false; }
+    };
+    el.appendChild(btn);
+    list.appendChild(el);
+  }
+}
+
+function switchView(name) {
+  for (const v of ["people", "detail", "review", "add"]) {
+    document.getElementById("view-" + v).classList.toggle("hidden", v !== name);
+  }
+  document.querySelectorAll("#tabbar button[data-tab]").forEach(b => {
+    b.classList.toggle("active", b.dataset.tab === name || (name === "detail" && b.dataset.tab === "people"));
+  });
+  if (name === "add") renderJobs();
+}
+
+let jobTimer = null;
+async function renderJobs() {
+  const box = document.getElementById("jobList");
+  let jobs = [];
+  try {
+    const r = await api("/api/collections/intake_jobs/records?perPage=20");
+    jobs = r.items || [];
+  } catch { box.innerHTML = '<p class="muted">履歴を読み込めませんでした。</p>'; return; }
+  jobs.sort((a, b) => (a.created < b.created ? 1 : -1));
+  const LABEL = { pending: "待機中", processing: "読み取り中…", done: "完了（確認タブへ）", error: "エラー" };
+  box.innerHTML = jobs.length ? "" : '<p class="muted">まだ取り込み履歴はありません。</p>';
+  for (const j of jobs) {
+    const div = document.createElement("div");
+    div.className = "jobrow";
+    div.innerHTML = '<span class="jobst jobst-' + j.status + '">' + (LABEL[j.status] || j.status) + '</span>' +
+      '<span class="jobmeta">' + esc(j.event_name || "（イベント名なし）") + " " + esc((j.created || "").slice(0, 16).replace("T", " ")) +
+      (j.status === "error" && j.error_msg ? '<br><span class="joberr">' + esc(j.error_msg) + "</span>" : "") + "</span>";
+    box.appendChild(div);
+  }
+  const active = jobs.some(j => j.status === "pending" || j.status === "processing");
+  if (active && !jobTimer) jobTimer = setInterval(async () => { await renderJobs(); await loadAll(); }, 6000);
+  if (!active && jobTimer) { clearInterval(jobTimer); jobTimer = null; await loadAll(); }
+}
+
+document.getElementById("jobSubmit").onclick = async () => {
+  const front = document.getElementById("jobFront").files[0];
+  const back = document.getElementById("jobBack").files[0];
+  const msg = document.getElementById("jobMsg");
+  if (!front) { msg.textContent = "表面の写真を選んでください。"; return; }
+  const fd = new FormData();
+  fd.append("photo_front", front);
+  if (back) fd.append("photo_back", back);
+  fd.append("status", "pending");
+  const ev = document.getElementById("jobEvent").value.trim(); if (ev) fd.append("event_name", ev);
+  const pl = document.getElementById("jobPlace").value.trim(); if (pl) fd.append("place", pl);
+  const dt = document.getElementById("jobDate").value; if (dt) fd.append("event_date", dt);
+  msg.textContent = "アップロード中…";
+  try {
+    const res = await fetch(API + "/api/collections/intake_jobs/records", { method: "POST", headers: { Authorization: token }, body: fd });
+    if (!res.ok) throw new Error(res.status + " " + (await res.text()).slice(0, 200));
+    msg.textContent = "受け付けました。読み取りが終わると「確認」タブに下書きが入ります。";
+    document.getElementById("jobFront").value = "";
+    document.getElementById("jobBack").value = "";
+    await renderJobs();
+  } catch (e) { msg.textContent = "送信に失敗しました：" + e.message; }
+};
+
+document.querySelectorAll("#tabbar button[data-tab]").forEach(b => b.onclick = () => {
+  const t = b.dataset.tab;
+  if (t === "logout") { token = ""; localStorage.removeItem("pb_token"); location.reload(); return; }
+  switchView(t);
+});
+document.getElementById("backBtn").onclick = () => switchView("people");
+document.getElementById("search").addEventListener("input", e => renderPeople(e.target.value));
+document.getElementById("overlay").onclick = () => document.getElementById("overlay").classList.add("hidden");
+
+document.getElementById("loginBtn").onclick = async () => {
+  const msg = document.getElementById("loginMsg");
+  try {
+    const r = await api("/api/collections/users/auth-with-password", {
+      method: "POST",
+      body: JSON.stringify({ identity: document.getElementById("email").value, password: document.getElementById("password").value }),
+    });
+    token = r.token;
+    localStorage.setItem("pb_token", token);
+    showApp();
+  } catch { msg.textContent = "ログインできませんでした。"; }
+};
+
+function showApp() {
+  document.getElementById("loginView").classList.add("hidden");
+  document.getElementById("appView").classList.remove("hidden");
+  loadAll().catch(e => alert("読み込み失敗: " + e.message));
+}
+if (token) showApp();
+</script>
+</body>
+</html>

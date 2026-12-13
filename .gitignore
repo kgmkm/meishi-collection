@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+*.pyc
+worker/models/*.onnx
+worker/worker-cred
+worker/.llm-api-key
+pb_data/
