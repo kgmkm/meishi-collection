@@ -11,15 +11,25 @@ import cv2, numpy as np
 
 
 
-def detect_qrs(img):
+def detect_qrs(img, original=None):
     """QRコードを複数検出してデコード文字列のリストを返す。
-    標準detectorは小さい/密なQRに弱いため、WeChatQRCodeを主役にする。"""
+    検出器ごとに得意不得意が違うため、zxing-cpp（補正後＋元写真）と
+    WeChatQRCode（補正後）を併用する。"""
     found = []
     def add(items):
         for s in items or ():
             s = (s or "").strip()
             if s and s not in found:
                 found.append(s)
+    try:
+        import zxingcpp
+        for im in (img, original):
+            if im is None:
+                continue
+            for r in zxingcpp.read_barcodes(im, formats=zxingcpp.BarcodeFormat.QRCode, try_denoise=True):
+                add([r.text])
+    except Exception:
+        pass
     try:
         w = cv2.wechat_qrcode.WeChatQRCode()
         for scale in (1, 2):
@@ -190,7 +200,7 @@ def main():
                "warped_size": [warped.shape[1], warped.shape[0]]},
               open(os.path.join(outdir, "corners.json"), "w"), ensure_ascii=False)
 
-    qr_urls = detect_qrs(warped)
+    qr_urls = detect_qrs(warped, img)
     open(os.path.join(outdir, "qr.txt"), "w").write(qr_urls[0] if qr_urls else "")
     json.dump(qr_urls, open(os.path.join(outdir, "qr_all.json"), "w"), ensure_ascii=False)
     print("QR:", qr_urls)

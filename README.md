@@ -142,3 +142,4 @@ MIT License（LICENSE参照）。
 - [DocAligner](https://github.com/DocsaidLab/DocAligner)（Apache-2.0）— 四隅検出
 - [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)（Apache-2.0）— OCR
 - [Simple Icons](https://simpleicons.org/)（CC0）— SNSアイコン（BOOTH / Skeb は未収録のため色ドットで代替）
+- [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp)（Apache-2.0）— QRコードのデコード
