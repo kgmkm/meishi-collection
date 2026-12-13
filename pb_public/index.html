@@ -85,6 +85,9 @@
   .menu button[data-act="del"] { color: var(--danger); }
   .linkedit { flex: 1; }
   input[type="file"] { border: 0; background: none; padding: 8px 0; }
+  .pickrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 14px; }
+  .pickbtn { display: inline-block; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; cursor: pointer; }
+  .pickname { color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .jobrow { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--line); }
   .jobst { flex: none; font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; background: var(--surface-2); }
   .jobst-done { background: color-mix(in srgb, #4c9a3f 18%, var(--surface)); }
@@ -133,9 +136,17 @@
     <h1>名刺を追加</h1>
     <p class="muted">名刺の写真を選ぶと、サーバ側で四隅検出・OCR・LLMチェックまで自動で回して、下書きとして「確認」タブに入ります。1枚あたり数分かかります。</p>
     <label>表面の写真（必須）</label>
-    <input type="file" id="jobFront" accept="image/*">
+    <div class="pickrow">
+      <label class="pickbtn">カメラで撮る<input type="file" id="jobFrontCam" accept="image/*" capture="environment" hidden></label>
+      <label class="pickbtn">写真から選ぶ<input type="file" id="jobFrontFile" accept="image/*" hidden></label>
+      <span class="pickname" id="jobFrontName">未選択</span>
+    </div>
     <label>裏面の写真（任意）</label>
-    <input type="file" id="jobBack" accept="image/*">
+    <div class="pickrow">
+      <label class="pickbtn">カメラで撮る<input type="file" id="jobBackCam" accept="image/*" capture="environment" hidden></label>
+      <label class="pickbtn">写真から選ぶ<input type="file" id="jobBackFile" accept="image/*" hidden></label>
+      <span class="pickname" id="jobBackName">未選択</span>
+    </div>
     <label>イベント名（任意）</label>
     <input id="jobEvent" placeholder="例：AIフェスティバル 2025">
     <label>日付（任意）</label>
@@ -617,9 +628,21 @@ async function renderJobs() {
   if (!active && jobTimer) { clearInterval(jobTimer); jobTimer = null; await loadAll(); }
 }
 
+const jobFiles = { front: null, back: null };
+function bindPick(side, camId, fileId, nameId) {
+  for (const id of [camId, fileId]) {
+    document.getElementById(id).addEventListener("change", e => {
+      const f = e.target.files[0];
+      if (f) { jobFiles[side] = f; document.getElementById(nameId).textContent = f.name; }
+    });
+  }
+}
+bindPick("front", "jobFrontCam", "jobFrontFile", "jobFrontName");
+bindPick("back", "jobBackCam", "jobBackFile", "jobBackName");
+
 document.getElementById("jobSubmit").onclick = async () => {
-  const front = document.getElementById("jobFront").files[0];
-  const back = document.getElementById("jobBack").files[0];
+  const front = jobFiles.front;
+  const back = jobFiles.back;
   const msg = document.getElementById("jobMsg");
   if (!front) { msg.textContent = "表面の写真を選んでください。"; return; }
   const fd = new FormData();
@@ -634,8 +657,9 @@ document.getElementById("jobSubmit").onclick = async () => {
     const res = await fetch(API + "/api/collections/intake_jobs/records", { method: "POST", headers: { Authorization: token }, body: fd });
     if (!res.ok) throw new Error(res.status + " " + (await res.text()).slice(0, 200));
     msg.textContent = "受け付けました。読み取りが終わると「確認」タブに下書きが入ります。";
-    document.getElementById("jobFront").value = "";
-    document.getElementById("jobBack").value = "";
+    jobFiles.front = null; jobFiles.back = null;
+    document.getElementById("jobFrontName").textContent = "未選択";
+    document.getElementById("jobBackName").textContent = "未選択";
     await renderJobs();
   } catch (e) { msg.textContent = "送信に失敗しました：" + e.message; }
 };
