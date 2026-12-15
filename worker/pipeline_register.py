@@ -155,6 +155,56 @@ def aggregator_targets(sns_items, qr_urls):
     return uniq
 
 
+
+def _norm_value(v):
+    return "".join(str(v or "").split()).lower()
+
+
+def merge_items(items):
+    """同じ項目（ロゴと文字で重複した会社名など）を1つにまとめ、フラグの重複を除く。"""
+    merged = []
+    for it in items:
+        role = it.get("role")
+        value = str(it.get("value") or "")
+        target = None
+        for m in merged:
+            if m.get("role") != role:
+                continue
+            if role == "sns" and (m.get("service") or "") != (it.get("service") or ""):
+                continue
+            a, b = _norm_value(m.get("value")), _norm_value(value)
+            if a == b:
+                target = m
+                break
+            # 株式会社の有無など、片方がもう片方を含む所属先・肩書き・ハンドルは同一項目とみなす
+            if role in ("organization", "title", "handle") and a and b and (a in b or b in a):
+                target = m
+                break
+        if target is None:
+            merged.append({**it, "flags": list(it.get("flags") or [])})
+        else:
+            if len(value) > len(str(target.get("value") or "")):
+                target["value"] = value
+            target["flags"].extend(it.get("flags") or [])
+    priority = {"glyph_confusion": 0, "mismatch": 1, "reading_ambiguous": 2,
+                "format_check": 3, "label_missing": 4, "low_confidence": 5}
+    for m in merged:
+        seen, flags = {}, []
+        for fl in m.get("flags") or []:
+            key = tuple(fl.get("candidates") or [])
+            if key in seen:
+                # 同じ候補のフラグは、理由が具体的な方だけ残す
+                prev = seen[key]
+                if priority.get(fl.get("type"), 9) < priority.get(prev.get("type"), 9):
+                    flags[flags.index(prev)] = fl
+                    seen[key] = fl
+                continue
+            seen[key] = fl
+            flags.append(fl)
+        m["flags"] = flags
+    return merged
+
+
 def llm_check(front_webp_path, front_ocr, back_ocr, back_webp_path=None):
     key = os.environ.get("LLM_API_KEY") or open(f"{BASE}/.llm-api-key").read().strip()
     llm_base = os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
@@ -170,6 +220,7 @@ def llm_check(front_webp_path, front_ocr, back_ocr, back_webp_path=None):
 2. 自動で書き換えはしない。疑わしい箇所には「要確認フラグ」と候補を返す。
 3. フラグ種別は次のみ: glyph_confusion（字形の混同。画像と見比べて判定）/ reading_ambiguous（読みが複数考えられる）/ low_confidence（信頼度が低い）/ format_check（ID等の形式が怪しい）/ label_missing（SNSラベルの対応が取れない）/ mismatch（画像とOCRの不一致）
 4. 画像内にQRコードがあれば、summaryでその個数に触れる（デコードは別工程で行う）。
+5. 同じ会社名・肩書き・ハンドル名がロゴと文字など複数箇所にあっても、itemは1つにまとめる。同じ懸念のフラグを重複させない。
 
 出力は次のJSONのみ。前置き・説明・コードフェンス禁止:
 {"items":[{"role":"handle|sns|title|organization|other","service":"X等またはnull","value":"確定値またはOCR値","flags":[{"type":"種別","detail":"理由","candidates":["候補"]}]}],"summary":"全体所見を1文で"}
@@ -296,7 +347,8 @@ def main():
     s, r = pb_call("POST", "/api/collections/users/auth-with-password", {"identity": cred["email"], "password": cred["password"]})
     tok = r["token"]
 
-    items = check.get("items", [])
+    items = merge_items(check.get("items", []))
+    check["items"] = items
     SERVICE_CANON = {"x": "X", "twitter": "X", "youtube": "YouTube", "instagram": "Instagram",
                      "github": "GitHub", "bluesky": "Bluesky", "discord": "Discord", "line": "LINE",
                      "facebook": "Facebook", "tiktok": "TikTok", "twitch": "Twitch", "note": "note",
