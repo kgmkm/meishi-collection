@@ -100,6 +100,10 @@
   .mt { margin-top: 12px; }
   .mt6 { margin-top: 6px; }
   label { display: block; font-size: 13px; margin: 10px 0 4px; color: var(--muted); }
+  #toast { position: fixed; top: 14px; left: 50%; transform: translate(-50%, -16px); z-index: 60; max-width: 92vw; padding: 12px 18px; border-radius: 12px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; text-align: center; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.ok { background: var(--accent); color: var(--on-accent); }
+  #toast.err { background: var(--danger); color: #fff; }
 </style>
 </head>
 <body>
@@ -170,6 +174,7 @@
   </nav>
 </div>
 
+<div id="toast" role="status"></div>
 <div id="overlay" class="hidden"><img id="overlayImg" alt=""></div>
 <datalist id="svcList"></datalist>
 
@@ -652,7 +657,7 @@ async function renderReview() {
     actions.querySelector(".retake-btn").onclick = () => panel.classList.toggle("hidden");
     panel.querySelector(".rt-submit").onclick = async () => {
       const msg = panel.querySelector(".rt-msg");
-      if (!rtFiles.front) { msg.textContent = "表面の写真を選んでください。"; return; }
+      if (!rtFiles.front) { showToast("表面の写真を選んでください", true); msg.textContent = "表面の写真を選んでください。"; return; }
       const fd = new FormData();
       fd.append("photo_front", rtFiles.front);
       if (rtFiles.back) fd.append("photo_back", rtFiles.back);
@@ -661,6 +666,7 @@ async function renderReview() {
       if (card.event_name) fd.append("event_name", card.event_name);
       if (card.place) fd.append("place", card.place);
       if (card.event_date) fd.append("event_date", card.event_date.slice(0, 10));
+      showToast("撮り直しを受付しました");
       msg.textContent = "アップロード中…";
       try {
         const res = await fetch(API + "/api/collections/intake_jobs/records", { method: "POST", headers: { Authorization: token }, body: fd });
@@ -678,7 +684,7 @@ async function renderReview() {
             }
           } catch { clearInterval(timer); }
         }, 6000);
-      } catch (e) { msg.textContent = "送信に失敗しました：" + e.message; }
+      } catch (e) { showToast("送信に失敗しました：" + e.message, true); msg.textContent = "送信に失敗しました：" + e.message; }
     };
     actions.querySelector(".cancel-btn").onclick = async () => {
       const others = (cardsByPerson[card.person] || []).filter(c => c.id !== card.id);
@@ -731,6 +737,15 @@ async function renderJobs() {
 }
 
 const jobFiles = { front: null, back: null };
+let toastTimer = null;
+function showToast(text, isErr) {
+  const t = document.getElementById("toast");
+  t.textContent = text;
+  t.className = "show " + (isErr ? "err" : "ok");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ""; }, 3200);
+}
+
 function bindPick(side, camId, fileId, nameId) {
   for (const id of [camId, fileId]) {
     document.getElementById(id).addEventListener("change", e => {
@@ -767,7 +782,7 @@ document.getElementById("jobSubmit").onclick = async () => {
   const front = jobFiles.front;
   const back = jobFiles.back;
   const msg = document.getElementById("jobMsg");
-  if (!front) { msg.textContent = "表面の写真を選んでください。"; return; }
+  if (!front) { showToast("表面の写真を選んでください", true); msg.textContent = "表面の写真を選んでください。"; return; }
   const fd = new FormData();
   fd.append("photo_front", front);
   if (back) fd.append("photo_back", back);
@@ -775,6 +790,7 @@ document.getElementById("jobSubmit").onclick = async () => {
   const ev = document.getElementById("jobEvent").value.trim(); if (ev) fd.append("event_name", ev);
   const pl = document.getElementById("jobPlace").value.trim(); if (pl) fd.append("place", pl);
   const dt = document.getElementById("jobDate").value; if (dt) fd.append("event_date", dt);
+  showToast("読み取りを受付しました");
   msg.textContent = "アップロード中…";
   try {
     const res = await fetch(API + "/api/collections/intake_jobs/records", { method: "POST", headers: { Authorization: token }, body: fd });
@@ -784,7 +800,7 @@ document.getElementById("jobSubmit").onclick = async () => {
     document.getElementById("jobFrontName").textContent = "未選択";
     document.getElementById("jobBackName").textContent = "未選択";
     await renderJobs();
-  } catch (e) { msg.textContent = "送信に失敗しました：" + e.message; }
+  } catch (e) { showToast("送信に失敗しました：" + e.message, true); msg.textContent = "送信に失敗しました：" + e.message; }
 };
 
 document.querySelectorAll("#tabbar button[data-tab]").forEach(b => b.onclick = () => {
