@@ -68,6 +68,7 @@
   .row > * { flex: 1; }
   .row > .r-service { flex: 0 0 34%; }
   .row > .r-del { flex: 0 0 auto; }
+  .row > button.sub { flex: 0 0 auto; }
   .sns-rows .row { align-items: center; }
   .rowc { align-items: center; }
   .linkrow { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; }
@@ -151,9 +152,9 @@
     <label>イベント名（任意）</label>
     <input id="jobEvent" placeholder="例：AIフェスティバル 2025">
     <label>日付（任意）</label>
-    <input type="date" id="jobDate">
+    <div class="row"><input type="date" id="jobDate"><button class="sub" id="jobDateToday" type="button">今日</button></div>
     <label>場所（任意）</label>
-    <input id="jobPlace" placeholder="例：ベルサール秋葉原">
+    <div class="row"><input id="jobPlace" placeholder="例：ベルサール秋葉原"><button class="sub" id="jobPlaceHere" type="button">ここ</button></div>
     <button class="main" id="jobSubmit" type="button">読み取りを開始</button>
     <p id="jobMsg"></p>
     <h2>取り込み履歴</h2>
@@ -739,6 +740,27 @@ function bindPick(side, camId, fileId, nameId) {
   }
 }
 bindPick("front", "jobFrontCam", "jobFrontFile", "jobFrontName");
+document.getElementById("jobDateToday").onclick = () => {
+  const d = new Date();
+  const p = n => String(n).padStart(2, "0");
+  document.getElementById("jobDate").value = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+};
+document.getElementById("jobPlaceHere").onclick = () => {
+  const btn = document.getElementById("jobPlaceHere");
+  if (!navigator.geolocation) { alert("このブラウザでは位置情報を取得できません。"); return; }
+  btn.disabled = true; btn.textContent = "取得中…";
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      document.getElementById("jobPlace").value = pos.coords.latitude.toFixed(6) + ", " + pos.coords.longitude.toFixed(6);
+      btn.disabled = false; btn.textContent = "ここ";
+    },
+    err => {
+      alert("位置情報を取得できませんでした：" + err.message + (window.isSecureContext ? "" : "\n（http接続ではブラウザが位置情報をブロックします。https経由で開く必要があります）"));
+      btn.disabled = false; btn.textContent = "ここ";
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+};
 bindPick("back", "jobBackCam", "jobBackFile", "jobBackName");
 
 document.getElementById("jobSubmit").onclick = async () => {
