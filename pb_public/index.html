@@ -426,6 +426,28 @@ async function showDetail(personId) {
   switchView("detail");
 }
 
+
+function parseSnsCandidate(c, item) {
+  // 候補文字列からサービス名とアカウントIDを取り出す（両方入っている候補に対応）
+  const text = String(c || "").trim();
+  const domains = { "x.com": "X", "twitter.com": "X", "youtube.com": "YouTube", "youtu.be": "YouTube",
+    "instagram.com": "Instagram", "note.com": "note", "github.com": "GitHub", "pixiv.net": "pixiv",
+    "bsky.app": "Bluesky", "discord.gg": "Discord", "twitch.tv": "Twitch", "tiktok.com": "TikTok",
+    "facebook.com": "Facebook", "booth.pm": "BOOTH", "skeb.jp": "Skeb", "threads.net": "Threads", "threads.com": "Threads" };
+  const urlM = text.match(/(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+\.[a-z.]+)\/(\S+)/i);
+  if (urlM && domains[urlM[1].toLowerCase()]) {
+    const parts = urlM[2].replace(/\/$/, "").split("/");
+    return { service: domains[urlM[1].toLowerCase()], account: parts[parts.length - 1] };
+  }
+  const services = FIXED_SERVICES.concat(["Threads"]);
+  for (const svc of services) {
+    const re = new RegExp("^" + svc.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[:：/\\s]\\s*(\\S+)$", "i");
+    const m = text.match(re);
+    if (m) return { service: svc, account: m[1] };
+  }
+  return { service: item.service || "", account: text };
+}
+
 function flagsOf(card) {
   let f = card.review_flags;
   if (typeof f === "string") { try { f = JSON.parse(f); } catch { f = null; } }
@@ -516,7 +538,7 @@ async function renderReview() {
     // --- フラグ（反映先を選んで候補を適用／却下） ---
     const flagStates = [];
     const autoApplies = [];
-    const TARGET_LABELS = { handle: "ハンドル名", reading: "よみ", organization: "所属先", title: "肩書き", service: "SNSのサービス名", account: "SNSのアカウントID", memo: "メモに追記", ignore: "無視する" };
+    const TARGET_LABELS = { handle: "ハンドル名", reading: "よみ", organization: "所属先", title: "肩書き", sns: "SNS（サービス名＋アカウントID）", memo: "メモに追記", ignore: "無視する" };
     const bulkBtn = document.createElement("button");
     bulkBtn.className = "sub mt6"; bulkBtn.type = "button";
     bulkBtn.textContent = "候補をAIにおまかせで一括適用";
@@ -527,7 +549,7 @@ async function renderReview() {
         const d = document.createElement("div");
         d.className = "flag";
         const defaultTarget =
-          item.role === "sns" ? (fl.type === "label_missing" ? "service" : "account") :
+          item.role === "sns" ? "sns" :
           item.role === "handle" ? (fl.type === "reading_ambiguous" ? "reading" : "handle") :
           item.role === "title" ? "title" : item.role === "organization" ? "organization" : "ignore";
         d.innerHTML =
@@ -535,7 +557,7 @@ async function renderReview() {
           '<div class="tgtwrap">反映先: <select class="tgt">' +
           '<option value="auto">AIにおまかせ（→ ' + TARGET_LABELS[defaultTarget] + '）</option>' +
           '<option value="handle">ハンドル名</option><option value="reading">よみ</option><option value="organization">所属先</option><option value="title">肩書き</option>' +
-          '<option value="service">SNSのサービス名</option><option value="account">SNSのアカウントID</option><option value="memo">メモに追記</option>' +
+          '<option value="sns">SNS（サービス名＋アカウントID）</option><option value="memo">メモに追記</option>' +
           '<option value="ignore">無視する</option></select></div>';
         const tgt = d.querySelector(".tgt");
         tgt.value = "auto";
@@ -550,12 +572,12 @@ async function renderReview() {
             else if (t === "reading") readingInput.value = c;
             else if (t === "organization") orgInput.value = c;
             else if (t === "title") titleInput.value = c;
-            else if (t === "service") {
-              const target = rowByAccount[item.value];
-              if (target) target.querySelector(".r-service").value = c;
-            } else if (t === "account") {
-              const target = rowByAccount[item.value];
-              if (target) target.querySelector(".r-account").value = c;
+            else if (t === "sns") {
+              const parsed = parseSnsCandidate(c, item);
+              let target = rowByAccount[item.value];
+              if (!target) target = addSnsRow(null, parsed.account);
+              if (parsed.service) target.querySelector(".r-service").value = parsed.service;
+              if (parsed.account) target.querySelector(".r-account").value = parsed.account;
             } else if (t === "memo") {
               memoInput.value = (memoInput.value ? memoInput.value + "\n" : "") + item.value + " → " + c;
             }
