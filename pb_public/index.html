@@ -116,7 +116,7 @@
 <div id="appView" class="hidden">
   <section id="view-people">
     <h1>名刺コレクション</h1>
-    <input id="search" class="search" type="search" placeholder="ハンドル・よみ・SNS・メモ・イベントを検索">
+    <input id="search" class="search" type="search" placeholder="ハンドル・よみ・所属・肩書き・SNS・メモ・イベントを検索">
     <div id="peopleList"></div>
     <p class="muted" id="peopleEmpty"></p>
   </section>
@@ -273,7 +273,7 @@ async function loadAll() {
 
 function personMatches(person, q) {
   if (!q) return true;
-  const hay = [person.handle, person.reading, person.real_name, person.circle, person.memo, JSON.stringify(person.tags || "")]
+  const hay = [person.handle, person.reading, person.real_name, person.circle, person.organization, person.title, person.memo, JSON.stringify(person.tags || "")]
     .concat((linksByPerson[person.id] || []).map(l => l.service + " " + l.account_id))
     .concat((cardsByPerson[person.id] || []).map(c => (c.event_name || "") + " " + (c.place || "")))
     .join(" ").toLowerCase();
@@ -300,6 +300,7 @@ async function renderPeople(q) {
       '<img class="thumb" alt="">' +
       '<div class="p-main"><div class="handle">' + esc(person.handle) + "</div>" +
       (person.reading ? '<div class="muted">' + esc(person.reading) + "</div>" : "") +
+      ((person.organization || person.title) ? '<div class="muted">' + esc([person.organization, person.title].filter(Boolean).join(" / ")) + "</div>" : "") +
       '<div class="badges">' + links.map(badgeHTML).join("") + "</div>" +
       (card && (card.event_name || card.event_date) ? '<div class="muted evmeta">' + esc(card.event_name || "") + " " + esc((card.event_date || "").slice(0, 10)) + "</div>" : "") +
       "</div>";
@@ -321,6 +322,8 @@ async function showDetail(personId) {
     "<h1>" + esc(person.handle) + "</h1>" +
     (person.reading ? '<p class="muted">よみ：' + esc(person.reading) + "</p>" : "") +
     (person.circle ? '<p class="muted">サークル：' + esc(person.circle) + "</p>" : "") +
+    (person.organization ? '<p class="muted">所属先：' + esc(person.organization) + "</p>" : "") +
+    (person.title ? '<p class="muted">肩書き：' + esc(person.title) + "</p>" : "") +
     '<h2>SNS</h2><div class="badges" id="detailBadges">' + links.map(badgeHTML).join("") + "</div>" +
     '<div id="linkEditor"></div>' +
     "<h2>名刺</h2>" + cards.map(c =>
@@ -331,6 +334,8 @@ async function showDetail(personId) {
       (c.memo ? "<br>" + esc(c.memo) : "") +
       (c.qr_url ? '<br><a href="' + esc(c.qr_url) + '" target="_blank" rel="noopener">' + esc(c.qr_url) + "</a>" : "") +
       "</div></div>").join("") +
+    '<label>所属先</label><input id="orgEdit" value="' + esc(person.organization || "") + '">' +
+    '<label>肩書き</label><input id="titleEdit" value="' + esc(person.title || "") + '">' +
     '<h2>メモ</h2><textarea id="memoEdit" rows="3">' + esc(person.memo || "") + "</textarea>" +
     '<label>タグ（カンマ区切り）</label><input id="tagsEdit" value="' + esc(Array.isArray(person.tags) ? person.tags.join(", ") : "") + '">' +
     '<button class="main" id="savePerson">保存</button>';
@@ -409,7 +414,7 @@ async function showDetail(personId) {
   renderLinkList();
   document.getElementById("savePerson").onclick = async () => {
     const tags = document.getElementById("tagsEdit").value.split(",").map(s => s.trim()).filter(Boolean);
-    await api("/api/collections/persons/records/" + personId, { method: "PATCH", body: JSON.stringify({ memo: document.getElementById("memoEdit").value, tags }) });
+    await api("/api/collections/persons/records/" + personId, { method: "PATCH", body: JSON.stringify({ memo: document.getElementById("memoEdit").value, tags, organization: document.getElementById("orgEdit").value, title: document.getElementById("titleEdit").value }) });
     await loadAll(); showDetail(personId);
   };
   switchView("detail");
@@ -468,12 +473,16 @@ async function renderReview() {
     form.innerHTML =
       '<label>ハンドル名</label><input class="f-handle" value="' + esc(person.handle || "") + '">' +
       '<label>よみ（任意）</label><input class="f-reading" value="' + esc(person.reading || "") + '">' +
+      '<label>所属先（任意）</label><input class="f-org" value="' + esc(person.organization || "") + '">' +
+      '<label>肩書き（任意）</label><input class="f-title" value="' + esc(person.title || "") + '">' +
       '<label>SNS</label><div class="sns-rows"></div>' +
       '<button class="sub add-sns" type="button">＋ SNSを追加</button>' +
       '<label>メモ</label><textarea class="f-memo" rows="2">' + esc(person.memo || "") + "</textarea>";
     el.appendChild(form);
     const handleInput = form.querySelector(".f-handle");
     const readingInput = form.querySelector(".f-reading");
+    const orgInput = form.querySelector(".f-org");
+    const titleInput = form.querySelector(".f-title");
     const memoInput = form.querySelector(".f-memo");
     const rowsBox = form.querySelector(".sns-rows");
     const rowByAccount = {};
@@ -506,11 +515,12 @@ async function renderReview() {
         d.className = "flag";
         const defaultTarget =
           item.role === "sns" ? (fl.type === "label_missing" ? "service" : "account") :
-          item.role === "handle" ? (fl.type === "reading_ambiguous" ? "reading" : "handle") : "ignore";
+          item.role === "handle" ? (fl.type === "reading_ambiguous" ? "reading" : "handle") :
+          item.role === "title" ? "title" : item.role === "organization" ? "organization" : "ignore";
         d.innerHTML =
           "<b>" + esc(FLAG_LABELS[fl.type] || fl.type) + "</b>（対象: " + esc(item.value) + ")<br>" + esc(fl.detail || "") +
           '<div class="tgtwrap">反映先: <select class="tgt">' +
-          '<option value="handle">ハンドル名</option><option value="reading">よみ</option>' +
+          '<option value="handle">ハンドル名</option><option value="reading">よみ</option><option value="organization">所属先</option><option value="title">肩書き</option>' +
           '<option value="service">SNSのサービス名</option><option value="account">SNSのアカウントID</option><option value="memo">メモに追記</option>' +
           '<option value="ignore">無視する</option></select></div>';
         const tgt = d.querySelector(".tgt");
@@ -525,6 +535,8 @@ async function renderReview() {
             const t = tgt.value;
             if (t === "handle") handleInput.value = c;
             else if (t === "reading") readingInput.value = c;
+            else if (t === "organization") orgInput.value = c;
+            else if (t === "title") titleInput.value = c;
             else if (t === "service") {
               const target = rowByAccount[item.value];
               if (target) target.querySelector(".r-service").value = c;
@@ -560,7 +572,7 @@ async function renderReview() {
     btn.onclick = async () => {
       btn.disabled = true;
       try {
-        await api("/api/collections/persons/records/" + person.id, { method: "PATCH", body: JSON.stringify({ handle: handleInput.value, reading: readingInput.value, memo: memoInput.value }) });
+        await api("/api/collections/persons/records/" + person.id, { method: "PATCH", body: JSON.stringify({ handle: handleInput.value, reading: readingInput.value, memo: memoInput.value, organization: orgInput.value, title: titleInput.value }) });
         // SNS同期：行にあるものは作成/更新、行から消えた既存リンクは削除
         const seen = new Set();
         for (const row of rowsBox.querySelectorAll(".row")) {

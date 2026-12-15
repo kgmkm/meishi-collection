@@ -166,13 +166,13 @@ def llm_check(front_webp_path, front_ocr, back_ocr, back_webp_path=None):
     prompt = """あなたは名刺管理アプリの「OCR校正チェッカー」です。名刺画像（表面、裏面がある場合は2枚目）と、そのOCR結果（テキストと信頼度）が与えられます。
 
 仕事:
-1. 画像とOCR結果を見比べ、各テキストの役割（handle=ハンドル名 / sns=SNSアカウント / other）を判定する。SNSはラベル（X, youtube等）とIDを対応づけ、**ラベル単体のitemは作らない**（対応するsns itemのserviceに入れる）。
+1. 画像とOCR結果を見比べ、各テキストの役割（handle=ハンドル名 / sns=SNSアカウント / title=肩書き / organization=所属先（会社名・団体名・サークル名） / other）を判定する。SNSはラベル（X, youtube等）とIDを対応づけ、**ラベル単体のitemは作らない**（対応するsns itemのserviceに入れる）。
 2. 自動で書き換えはしない。疑わしい箇所には「要確認フラグ」と候補を返す。
 3. フラグ種別は次のみ: glyph_confusion（字形の混同。画像と見比べて判定）/ reading_ambiguous（読みが複数考えられる）/ low_confidence（信頼度が低い）/ format_check（ID等の形式が怪しい）/ label_missing（SNSラベルの対応が取れない）/ mismatch（画像とOCRの不一致）
 4. 画像内にQRコードがあれば、summaryでその個数に触れる（デコードは別工程で行う）。
 
 出力は次のJSONのみ。前置き・説明・コードフェンス禁止:
-{"items":[{"role":"handle|sns|other","service":"X等またはnull","value":"確定値またはOCR値","flags":[{"type":"種別","detail":"理由","candidates":["候補"]}]}],"summary":"全体所見を1文で"}
+{"items":[{"role":"handle|sns|title|organization|other","service":"X等またはnull","value":"確定値またはOCR値","flags":[{"type":"種別","detail":"理由","candidates":["候補"]}]}],"summary":"全体所見を1文で"}
 
 OCR結果:
 """ + ocr_text
@@ -361,6 +361,8 @@ def main():
                                  "detail": "追加: " + " / ".join(qr_added),
                                  "candidates": []}]})
     handle_item = next((i for i in items if i.get("role") == "handle"), None)
+    title_item = next((i for i in items if i.get("role") == "title" and i.get("value")), None)
+    org_item = next((i for i in items if i.get("role") == "organization" and i.get("value")), None)
 
     person_id, person_created = None, False
     if a.retake_card:
@@ -389,6 +391,20 @@ def main():
         s, r = pb_call("POST", "/api/collections/persons/records", {"handle": handle}, tok)
         person_id = r["id"]
         person_created = True
+
+    extra = {}
+    if title_item:
+        extra["title"] = title_item["value"]
+    if org_item:
+        extra["organization"] = org_item["value"]
+    if extra:
+        if a.retake_card or person_created:
+            pb_call("PATCH", f"/api/collections/persons/records/{person_id}", extra, tok)
+        else:
+            s, cur = pb_call("GET", f"/api/collections/persons/records/{person_id}", None, tok)
+            fill = {k: v for k, v in extra.items() if not (cur.get(k) or "").strip()}
+            if fill:
+                pb_call("PATCH", f"/api/collections/persons/records/{person_id}", fill, tok)
 
     f = urllib.parse.urlencode({"filter": f"person='{person_id}'"})
     s, r = pb_call("GET", f"/api/collections/sns_links/records?{f}", token=tok)
