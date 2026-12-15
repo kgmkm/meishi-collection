@@ -509,6 +509,13 @@ async function renderReview() {
 
     // --- フラグ（反映先を選んで候補を適用／却下） ---
     const flagStates = [];
+    const autoApplies = [];
+    const TARGET_LABELS = { handle: "ハンドル名", reading: "よみ", organization: "所属先", title: "肩書き", service: "SNSのサービス名", account: "SNSのアカウントID", memo: "メモに追記", ignore: "無視する" };
+    const bulkBtn = document.createElement("button");
+    bulkBtn.className = "sub mt6"; bulkBtn.type = "button";
+    bulkBtn.textContent = "候補をAIにおまかせで一括適用";
+    bulkBtn.onclick = () => { for (const fn of autoApplies) fn(); };
+    el.appendChild(bulkBtn);
     items.forEach((item, ii) => {
       (item.flags || []).forEach((fl, fi) => {
         const d = document.createElement("div");
@@ -520,19 +527,19 @@ async function renderReview() {
         d.innerHTML =
           "<b>" + esc(FLAG_LABELS[fl.type] || fl.type) + "</b>（対象: " + esc(item.value) + ")<br>" + esc(fl.detail || "") +
           '<div class="tgtwrap">反映先: <select class="tgt">' +
+          '<option value="auto">AIにおまかせ（→ ' + TARGET_LABELS[defaultTarget] + '）</option>' +
           '<option value="handle">ハンドル名</option><option value="reading">よみ</option><option value="organization">所属先</option><option value="title">肩書き</option>' +
           '<option value="service">SNSのサービス名</option><option value="account">SNSのアカウントID</option><option value="memo">メモに追記</option>' +
           '<option value="ignore">無視する</option></select></div>';
         const tgt = d.querySelector(".tgt");
-        tgt.value = defaultTarget;
+        tgt.value = "auto";
         const state = { resolution: "" };
         flagStates.push(state);
         const chipBox = document.createElement("div");
-        for (const c of fl.candidates || []) {
-          const b = document.createElement("button");
-          b.className = "cand"; b.textContent = "候補: " + c;
-          b.onclick = () => {
-            const t = tgt.value;
+        const chipBtns = [];
+        const applyCandidate = (c, b) => {
+            const viaAuto = tgt.value === "auto";
+            const t = viaAuto ? defaultTarget : tgt.value;
             if (t === "handle") handleInput.value = c;
             else if (t === "reading") readingInput.value = c;
             else if (t === "organization") orgInput.value = c;
@@ -547,12 +554,20 @@ async function renderReview() {
               memoInput.value = (memoInput.value ? memoInput.value + "\n" : "") + item.value + " → " + c;
             }
             if (t !== "ignore") {
-              state.resolution = "applied:" + t;
+              state.resolution = "applied:" + (viaAuto ? "auto:" : "") + t;
               d.classList.add("resolved");
-              b.textContent = "✓ " + c;
+              if (b) b.textContent = "✓ " + c;
             }
-          };
+        };
+        for (const c of fl.candidates || []) {
+          const b = document.createElement("button");
+          b.className = "cand"; b.textContent = "候補: " + c;
+          b.onclick = () => applyCandidate(c, b);
+          chipBtns.push(b);
           chipBox.appendChild(b);
+        }
+        if ((fl.candidates || []).length && defaultTarget !== "ignore") {
+          autoApplies.push(() => { if (!state.resolution) applyCandidate(fl.candidates[0], chipBtns[0]); });
         }
         d.appendChild(chipBox);
         const dismiss = document.createElement("button");
@@ -567,6 +582,7 @@ async function renderReview() {
       });
     });
 
+    if (!autoApplies.length) bulkBtn.classList.add("hidden");
     const btn = document.createElement("button");
     btn.className = "main"; btn.textContent = "確認済みにする";
     btn.onclick = async () => {
